@@ -70,6 +70,13 @@ class MazeVisualizer:
         y = cell.row * self.cell_size + 1
         pygame.draw.rect(self.screen, color, (x, y, self.cell_size - 2, self.cell_size - 2))
 
+    def draw_number(self, cell: Cell, num: int):
+        """Draw exploration step number in cell center."""
+        text_surf = self.font.render(str(num), True, YELLOW)
+        tx = cell.col * self.cell_size + (self.cell_size - text_surf.get_width()) // 2
+        ty = cell.row * self.cell_size + (self.cell_size - text_surf.get_height()) // 2
+        self.screen.blit(text_surf, (tx, ty))
+
     def draw_maze(self):
         self.screen.fill(BACKGROUND)
         self.draw_walls()
@@ -77,14 +84,17 @@ class MazeVisualizer:
             self.draw_cell(self.grid.start, START)
         if self.grid.end:
             self.draw_cell(self.grid.end, END)
-        # Optionally draw visited cells
+        # Optionally draw visited cells with step numbers
         for row in self.grid.cells:
             for cell in row:
                 if cell.visited and cell not in [self.grid.start, self.grid.end]:
                     self.draw_cell(cell, VISITED)
+                    if cell.step_num > 0:
+                        self.draw_number(cell, cell.step_num)
         pygame.display.flip()
 
     def wait_step(self):
+        self.handle_events()
         time.sleep(ANIMATION_DELAY)
         while self.paused:
             self.handle_events()
@@ -92,15 +102,20 @@ class MazeVisualizer:
 
     def animate_generation(self, algorithm: str = 'dfs'):
         def on_carve(c1: Cell, c2: Cell):
-            # Draw the carve line
+            # Draw the carve line (optional step highlight)
             p1 = self.cell_to_pos(c1)
             p2 = self.cell_to_pos(c2)
             pygame.draw.line(self.screen, YELLOW, p1, p2, 3)
             pygame.display.flip()
             self.wait_step()
 
+        self.step_counter = 0  # Reset for this animation
+
         def on_visit(cell: Cell):
+            self.step_counter += 1
+            cell.step_num = self.step_counter
             self.draw_cell(cell, VISITED)
+            self.draw_number(cell, cell.step_num)
             pygame.display.flip()
             self.wait_step()
 
@@ -109,9 +124,14 @@ class MazeVisualizer:
         self.draw_maze()
 
     def animate_pathfinding(self, algorithm: str = 'bfs', heuristic: str = 'manhattan'):
+        self.step_counter = 0  # Reset for this animation
+
         def on_visit(cell: Cell):
+            self.step_counter += 1
+            cell.step_num = self.step_counter
             color = VISITED if not cell.parent else PATH  # or different for frontier
             self.draw_cell(cell, color)
+            self.draw_number(cell, cell.step_num)
             pygame.display.flip()
             self.wait_step()
 

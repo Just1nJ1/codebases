@@ -8,6 +8,7 @@ class Cell:
         # Walls: N, S, E, W
         self.walls = {'N': True, 'S': True, 'E': True, 'W': True}
         self.visited = False
+        self.step_num: int = 0  # Order of exploration for visualization
         self.parent: Optional['Cell'] = None  # For pathfinding
 
     def remove_wall(self, direction: str):
@@ -66,6 +67,7 @@ class Grid:
         for row in self.cells:
             for cell in row:
                 cell.visited = False
+                cell.step_num = 0
                 cell.parent = None
 
     def get_path(self) -> List[Cell]:
