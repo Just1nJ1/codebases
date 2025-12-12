@@ -15,6 +15,8 @@ BLUE = (0, 0, 255)
 YELLOW = (255, 255, 0)
 GRAY = (128, 128, 128)
 CYAN = (0, 255, 255)
+ORANGE = (255, 165, 0)
+PURPLE = (128, 0, 128)
 
 # Game settings
 STARTING_MONEY = 100
@@ -26,10 +28,31 @@ ENEMY_SPEED = 2
 ENEMY_HEALTH = 10
 ENEMY_REWARD = 10
 
-# Tower settings
+# Base tower settings
 TOWER_COST = 50
 TOWER_RANGE = 150
 TOWER_DAMAGE = 5
 TOWER_COOLDOWN = 500  # ms
 PROJECTILE_SPEED = 5
 
+# Tower types
+TOWER_TYPES = {
+    'normal': {'cost': 50, 'damage': 5, 'range': 150, 'cooldown': 500, 'color': BLUE},
+    'ice': {'cost': 60, 'damage': 3, 'range': 120, 'cooldown': 400, 'color': CYAN, 'slow_amount': 0.5, 'slow_duration': 3000},
+    'fire': {'cost': 70, 'damage': 8, 'range': 100, 'cooldown': 800, 'color': ORANGE, 'explosion_radius': 50},
+    'poison': {'cost': 65, 'damage': 2, 'range': 130, 'cooldown': 600, 'color': PURPLE, 'dot_damage': 1, 'dot_interval': 1000, 'dot_duration': 5000}
+}
+
+# Effects
+SLOW_TINT_COLOR = BLUE
+EXPLOSION_FRAMES = 10  # Number of animation frames
+POISON_STACK_MAX = 5  # Visual max, but flawed
+
+# UI Enhancements
+HEALTH_BAR_WIDTH = 30
+HEALTH_BAR_HEIGHT = 5
+HEALTH_BAR_OFFSET_Y = -10
+DAMAGE_TEXT_COLOR = RED
+DAMAGE_TEXT_SPEED = 2
+DAMAGE_TEXT_LIFETIME = 1000  # ms
+DAMAGE_TEXT_FADE_START = 700  # ms

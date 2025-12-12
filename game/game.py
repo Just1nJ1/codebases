@@ -5,6 +5,7 @@ from player import Player
 from levels import Level
 from enemy import Enemy
 from tower import Tower
+from projectile import Projectile, Explosion
 from ui import UI
 from sprites import sprite_manager
 
@@ -24,6 +25,12 @@ class Game:
         self.enemies = pygame.sprite.Group()
         self.towers = pygame.sprite.Group()
         self.projectiles = pygame.sprite.Group()
+        self.explosions = pygame.sprite.Group()
+        self.floating_damages = pygame.sprite.Group()
+        
+        # Tower selection
+        self.selected_tower_type = 'normal'
+        available_types = list(TOWER_TYPES.keys())
         
         # Wave management
         self.current_wave = 0
@@ -46,19 +53,32 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+            elif event.type == pygame.KEYDOWN:
+                self.handle_key(event.key)
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 1 and not self.game_over and not self.victory:
                     self.handle_click(event.pos)
 
+    def handle_key(self, key):
+        types_map = {
+            pygame.K_1: 'normal',
+            pygame.K_2: 'ice',
+            pygame.K_3: 'fire',
+            pygame.K_4: 'poison'
+        }
+        if key in types_map:
+            self.selected_tower_type = types_map[key]
+
     def handle_click(self, pos):
-        # Place tower
-        if self.player.can_afford(TOWER_COST):
-            # Simple collision check to avoid placing on path or other towers
-            # For now, just check distance to path lines roughly
+        ttype = self.selected_tower_type
+        data = TOWER_TYPES[ttype]
+        if self.player.can_afford(data['cost']):
             if self.is_valid_tower_pos(pos):
-                tower = Tower(pos[0], pos[1], self.projectiles)
+                tower = Tower(pos[0], pos[1], self.projectiles, ttype)
+                tower.enemies_group = self.enemies
+                tower.explosions_group = self.explosions
                 self.towers.add(tower)
-                self.player.spend_money(TOWER_COST)
+                self.player.spend_money(data['cost'])
 
     def is_valid_tower_pos(self, pos):
         # Basic check: not too close to path
@@ -94,8 +114,10 @@ class Game:
         self.spawn_enemies()
         
         self.enemies.update()
-        self.towers.update(self.enemies)
+        self.towers.update(self.enemies.sprites())  # Pass list
         self.projectiles.update()
+        self.explosions.update()
+        self.floating_damages.update()
         
         self.check_wave_status()
 
@@ -109,12 +131,11 @@ class Game:
             if current_time - self.last_spawn_time > wave_data['interval']:
                 enemy = Enemy(self.level.get_path())
                 enemy.set_callbacks(self.on_enemy_death, self.on_enemy_finish)
+                enemy.set_damage_group(self.floating_damages)
                 self.enemies.add(enemy)
                 self.enemies_spawned += 1
                 self.last_spawn_time = current_time
                 self.wave_in_progress = True
-                print(self.enemies_spawned)
-                print(wave_data['count'])
 
     def check_wave_status(self):
         wave_data = self.level.get_wave(self.current_wave)
@@ -123,9 +144,7 @@ class Game:
                 self.victory = True
             return
 
-        if self.enemies_spawned > wave_data['count'] and len(self.enemies) == 0:
-            print(self.enemies_spawned)
-            print(wave_data['count'])
+        if self.enemies_spawned >= wave_data['count'] and len(self.enemies) == 0:
             # Wave complete
             self.current_wave += 1
             self.enemies_spawned = 0
@@ -148,10 +167,17 @@ class Game:
             pygame.draw.lines(self.screen, GRAY, False, path, 40)
 
         self.enemies.draw(self.screen)
+        
+        # Draw health bars for enemies
+        for enemy in self.enemies:
+            enemy.draw_health_bar(self.screen)
+        
         self.towers.draw(self.screen)
         self.projectiles.draw(self.screen)
+        self.explosions.draw(self.screen)
+        self.floating_damages.draw(self.screen)
         
-        self.ui.draw(self.player, self.current_wave, len(self.level.waves))
+        self.ui.draw(self.player, self.current_wave, len(self.level.waves), self.selected_tower_type)
         
         if self.game_over:
             self.ui.draw_game_over()
@@ -159,4 +185,3 @@ class Game:
             self.ui.draw_victory()
             
         pygame.display.flip()
-

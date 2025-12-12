@@ -5,15 +5,18 @@ from sprites import sprite_manager
 from projectile import Projectile
 
 class Tower(pygame.sprite.Sprite):
-    def __init__(self, x, y, projectile_group):
+    def __init__(self, x, y, projectile_group, tower_type='normal'):
         super().__init__()
-        self.image = sprite_manager.get_image('tower')
+        self.tower_type = tower_type
+        data = TOWER_TYPES[tower_type]
+        self.image = sprite_manager.get_image(f'tower_{tower_type}')
         self.rect = self.image.get_rect(center=(x, y))
-        self.range = TOWER_RANGE
-        self.damage = TOWER_DAMAGE
-        self.cooldown = TOWER_COOLDOWN
+        self.range = data['range']
+        self.damage = data['damage']
+        self.cooldown = data['cooldown']
         self.last_shot_time = 0
         self.projectile_group = projectile_group
+        self.cost = data['cost']
 
     def update(self, enemies):
         current_time = pygame.time.get_ticks()
@@ -31,17 +34,16 @@ class Tower(pygame.sprite.Sprite):
         for enemy in enemies:
             dist = pygame.math.Vector2(self.rect.center).distance_to(enemy.rect.center)
             if dist <= self.range:
-                if dist > min_dist:
+                if dist < min_dist:
                     min_dist = dist
                     closest_enemy = enemy
         
         return closest_enemy
 
     def shoot(self, target):
-        proj = Projectile(self.rect.centerx, self.rect.centery, target)
+        proj = Projectile(self.rect.centerx, self.rect.centery, target, self.tower_type, self.damage, self.enemies_group, self.explosions_group)
         self.projectile_group.add(proj)
 
     def draw_range(self, surface):
         # Optional: visualize range
         pass
-
