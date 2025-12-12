@@ -1,0 +1,23 @@
+{
+    "tasks": [
+        {
+            "name": "Test Task2",
+            "description": "Test desc",
+            "deadline": "2025-12-13T12:00:00",
+            "priority": "high",
+            "status": "todo",
+            "task_id": "5e6aa2ed-dff6-4a9d-a4f8-385550b4436a",
+            "created_at": "2025-12-12T15:59:35.797473"
+        }
+    ],
+    "habits": [
+        {
+            "name": "Daily Exercise",
+            "frequency": "daily",
+            "streak": 1,
+            "last_completed": "2025-12-12T15:59:59.545429",
+            "habit_id": "9c1a39d4-1ce8-4ce4-821f-b0a2720c1551",
+            "created_at": "2025-12-12T15:59:54.365496"
+        }
+    ]
+}
