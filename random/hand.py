@@ -78,22 +78,33 @@ def resample_stroke(points, n=64):
         return np.tile(points[0] if len(points) > 0 else np.array([0.0, 0.0]), (n, 1))
     diffs = np.diff(points, axis=0)
     lengths = np.sqrt(np.sum(diffs**2, axis=1))
-    cum_lengths = np.cumsum(lengths)
+    
+    # Find huge jumps (normalized coords)
+    JUMP_THRESHOLD = 0.3  # Tunable: 30% of unit radius?
+    is_jump = lengths > JUMP_THRESHOLD
+    
+    lengths_mod = lengths.copy()
+    lengths_mod[is_jump] = 0  # Treat jumps as instant transition
+    
+    cum_lengths = np.cumsum(lengths_mod)
     cum_lengths = np.insert(cum_lengths, 0, 0.0)
     total_length = cum_lengths[-1]
+    
     if total_length == 0:
-        return np.tile(np.mean(points, axis=0), (n, 1))
+         return np.tile(np.mean(points, axis=0), (n, 1))
+         
     t = np.linspace(0, total_length, n)
     resampled = np.zeros((n, 2))
+    
     for i in range(n):
         j = np.searchsorted(cum_lengths, t[i], side='right') - 1
         if j >= len(points) - 1:
             resampled[i] = points[-1]
         else:
-            if lengths[j] == 0: # Prevent division by zero if duplicate points exist
-                 resampled[i] = points[j]
+            if lengths_mod[j] == 0: 
+                resampled[i] = points[j+1] # Snap to end of jump
             else:
-                 frac = (t[i] - cum_lengths[j]) / lengths[j]
+                 frac = (t[i] - cum_lengths[j]) / lengths_mod[j]
                  resampled[i] = points[j] * (1 - frac) + points[j + 1] * frac
     return resampled
 
@@ -357,13 +368,15 @@ while cap.isOpened():
                         # Let's put it in top-left or center, scaled up.
                         scale = 100
                         offset_x, offset_y = w // 2, h // 2
-                        norm_pts_viz = (user_points * scale + [offset_x, offset_y]).astype(int)
-                        # Draw normalized path in Green
-                        for i in range(len(norm_pts_viz) - 1):
-                            cv2.line(overlay, tuple(norm_pts_viz[i]), tuple(norm_pts_viz[i+1]), (0, 255, 0), 2)
-                        # Also draw resampled points as dots
+                        
                         if 'user_res' in locals():
                             res_pts_viz = (user_res * scale + [offset_x, offset_y]).astype(int)
+                            # Draw lines between resampled points, skipping jumps (green line)
+                            for i in range(len(res_pts_viz) - 1):
+                                 if np.linalg.norm(res_pts_viz[i] - res_pts_viz[i+1]) < 50: # Threshold for viz jump
+                                    cv2.line(overlay, tuple(res_pts_viz[i]), tuple(res_pts_viz[i+1]), (0, 255, 0), 2)
+                            
+                            # Draw dots (blue)
                             for pt in res_pts_viz:
                                 cv2.circle(overlay, tuple(pt), 2, (255, 0, 0), -1)
 
