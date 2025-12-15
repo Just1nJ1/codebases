@@ -76,5 +76,17 @@ SHOP_HEIGHT = 200
 SHOP_POS = (0, SCREEN_HEIGHT - SHOP_HEIGHT)  # Bottom bar
 SHOP_PREVIEW_SIZE = (60, 60)  # Tower image size in shop
 SHOP_MARGIN = 10
+
+# Grid placement
+GRID_SIZE = 40
+GRID_BUFFER = 20  # Distance buffer around path for invalid cells
 SHOP_TEXT_FONT_SIZE = 24
 SHOP_BG_COLOR = GRAY
+
+# Audio
+SOUNDS_DIR = 'sounds'
+SOUNDS = {
+    'shoot': f'{SOUNDS_DIR}/shoot.wav',
+    'hit': f'{SOUNDS_DIR}/hit.wav',
+    'music': f'{SOUNDS_DIR}/bg_loop.ogg',  # OGG for music loop
+}

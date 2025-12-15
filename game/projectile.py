@@ -4,7 +4,8 @@ from config import *
 from sprites import sprite_manager
 
 class Projectile(pygame.sprite.Sprite):
-    def __init__(self, x, y, target, proj_type='normal', damage=TOWER_DAMAGE, enemies_group=None, explosions_group=None):
+    def __init__(self, x, y, target, proj_type='normal', damage=TOWER_DAMAGE, enemies_group=None, explosions_group=None, game=None):
+        self.game = game
         super().__init__()
         self.type = proj_type
         self.damage = damage

@@ -1,4 +1,5 @@
 import pygame
+import math
 from config import *
 
 class UI:
@@ -26,7 +27,7 @@ class UI:
             rect_y = y + 40  # Below title area
             self.shop_rects[ttype] = pygame.Rect(rect_x, rect_y, item_width, item_height)
         
-    def draw(self, player, wave, max_waves, selected_type='normal', remaining_cooldown=0.0):
+    def draw(self, player, wave, max_waves, selected_type='normal', remaining_cooldown=0.0, all_remaining={}):
         # Stats
         money_text = self.font.render(f"Money: ${player.money}", True, WHITE)
         lives_text = self.font.render(f"Lives: {player.lives}", True, WHITE)
@@ -45,9 +46,9 @@ class UI:
         self.screen.blit(instr_text, (10, 60))
 
         # Draw shop panel
-        self.draw_shop(selected_type, remaining_cooldown)
+        self.draw_shop(selected_type, remaining_cooldown, all_remaining)
 
-    def draw_shop(self, selected_type, remaining_cooldown=0.0):
+    def draw_shop(self, selected_type, remaining_cooldown=0.0, all_remaining={}):
         # Shop background
         shop_rect = pygame.Rect(SHOP_POS[0], SHOP_POS[1], SHOP_WIDTH, SHOP_HEIGHT)
         pygame.draw.rect(self.screen, SHOP_BG_COLOR, shop_rect)
@@ -75,10 +76,35 @@ class UI:
                 preview_rect = preview.get_rect(center=rect.center)
                 self.screen.blit(preview, preview_rect)
             
-            # Cooldown countdown if selected and active
+            # Cooldown indicator: running progress circle (per type, always if active)
+            remaining = all_remaining.get(ttype, 0.0)
+            if remaining > 0:
+                total_cd_sec = TOWER_PLACEMENT_COOLDOWN / 1000.0
+                progress = 1 - (remaining / total_cd_sec)  # 0=full CD, 1=ready
+                
+                center = rect.center
+                radius = min(rect.width, rect.height) // 4  # Adjust size
+                
+                # Gray background circle outline
+                pygame.draw.circle(self.screen, GRAY, center, radius, 5)
+                
+                # Green filling arc for progress (clockwise from top)
+                if progress > 0:
+                    start_angle = -math.pi / 2
+                    end_angle = start_angle + progress * 2 * math.pi
+                    arc_rect = pygame.Rect(center[0] - radius, center[1] - radius, radius * 2, radius * 2)
+                    pygame.draw.arc(self.screen, GREEN, arc_rect, start_angle, end_angle, 5)
+                
+                # Optional gray overlay for emphasis (smaller during CD)
+                overlay_alpha = 100 + int(50 * progress)  # Fade out as ready
+                gray_surf = pygame.Surface((50, 50), pygame.SRCALPHA)
+                pygame.draw.circle(gray_surf, (128, 128, 128, overlay_alpha), (25, 25), 25)
+                self.screen.blit(gray_surf, (center[0] - 25, center[1] - 25))
+            
+            # Text only for selected
             if ttype == selected_type and remaining_cooldown > 0:
                 timer_text = self.shop_font.render(f"CD: {remaining_cooldown:.1f}s", True, RED)
-                timer_rect = timer_text.get_rect(center=rect.centerx, top=rect.bottom - 25)
+                timer_rect = timer_text.get_rect(center=rect.center, top=rect.bottom - 25)
                 self.screen.blit(timer_text, timer_rect)
 
     def get_shop_clicked_type(self, pos):

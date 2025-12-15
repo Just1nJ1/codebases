@@ -5,8 +5,32 @@ from sprites import sprite_manager
 class FloatingDamage(pygame.sprite.Sprite):
     def __init__(self, x, y, damage):
         super().__init__()
-        self.font = pygame.font.SysFont("Arial", 18)
+        self.font = pygame.font.SysFont(None, 18)
         self.image = self.font.render(str(damage), True, DAMAGE_TEXT_COLOR)
+        self.rect = self.image.get_rect(center=(x, y))
+        self.start_time = pygame.time.get_ticks()
+        self.alpha = 255
+        self.vel_y = -DAMAGE_TEXT_SPEED
+
+    def update(self):
+        current_time = pygame.time.get_ticks()
+        elapsed = current_time - self.start_time
+        if elapsed > DAMAGE_TEXT_LIFETIME:
+            self.kill()
+            return
+        
+        # Fade out
+        if elapsed > DAMAGE_TEXT_FADE_START:
+            self.alpha = int(255 * (DAMAGE_TEXT_LIFETIME - elapsed) / (DAMAGE_TEXT_LIFETIME - DAMAGE_TEXT_FADE_START))
+            self.image.set_alpha(self.alpha)
+        
+        self.rect.y += self.vel_y
+
+class FloatingText(pygame.sprite.Sprite):
+    def __init__(self, x, y, text, color=DAMAGE_TEXT_COLOR):
+        super().__init__()
+        self.font = pygame.font.SysFont(None, 18)
+        self.image = self.font.render(str(text), True, color)
         self.rect = self.image.get_rect(center=(x, y))
         self.start_time = pygame.time.get_ticks()
         self.alpha = 255

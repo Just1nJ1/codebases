@@ -1,9 +1,10 @@
 import pygame
 import sys
+import os
 from config import *
 from player import Player
 from levels import Level
-from enemy import Enemy
+from enemy import Enemy, FloatingText
 from tower import Tower
 from projectile import Projectile, Explosion
 from ui import UI
@@ -33,7 +34,7 @@ class Game:
         self.selected_tower_type = 'normal'
         self.last_placement_times = {k: 0 for k in TOWER_TYPES.keys()}
         self.preview_pos = None
-        self.last_mouse_pos = None
+        self.preview_valid = None
         available_types = list(TOWER_TYPES.keys())
         
         # Wave management
@@ -50,12 +51,39 @@ class Game:
         self.level = Level()
         self.ui = UI(self.screen)
         
+        self.grid_occupied = set()
+        
+        # Audio init
+        import os
+        self.sounds = {}
+        sounds_dir = SOUNDS_DIR
+        try:
+            pygame.mixer.init()
+            for name, rel_path in SOUNDS.items():
+                path = os.path.join(sounds_dir, os.path.basename(rel_path))
+                if os.path.exists(path):
+                    self.sounds[name] = pygame.mixer.Sound(path)
+            if 'music' in self.sounds:
+                pygame.mixer.music.load(self.sounds['music'])
+                pygame.mixer.music.play(-1)
+                pygame.mixer.music.set_volume(0.3)
+            for sound in self.sounds.values():
+                if hasattr(sound, 'set_volume'):
+                    sound.set_volume(0.5)
+        except Exception as e:
+            print(f"Audio init failed: {e}")
+        
         # Groups
         self.enemies = pygame.sprite.Group()
         self.towers = pygame.sprite.Group()
         self.projectiles = pygame.sprite.Group()
         self.explosions = pygame.sprite.Group()
         self.floating_damages = pygame.sprite.Group()
+
+    def show_floating_text(self, x, y, text, color=YELLOW):
+        """General floating text for upgrades, sells, etc."""
+        ft = FloatingText(x, y, text, color)
+        self.floating_damages.add(ft)
 
 
     def run(self):
@@ -113,14 +141,35 @@ class Game:
             elif event.type == pygame.KEYDOWN:
                 self.handle_key(event.key)
             elif event.type == pygame.MOUSEBUTTONDOWN:
-                if event.button == 1 and not self.game_over and not self.victory:
-                    # Check shop click first
+                if not self.game_over and not self.victory:
                     shop_type = self.ui.get_shop_clicked_type(event.pos)
                     if shop_type:
                         self.selected_tower_type = shop_type
                         self.preview_pos = None
-                    else:
-                        self.handle_click(event.pos)
+                    elif event.button == 1:  # Left click: upgrade or place
+                        upgraded = False
+                        for tower in self.towers:
+                            if tower.rect.collidepoint(event.pos):
+                                cost = tower.get_upgrade_cost()
+                                if self.player.can_afford(cost):
+                                    self.player.spend_money(cost)
+                                    tower.upgrade()
+                                    self.show_floating_text(tower.rect.centerx, tower.rect.centery - 20, f"Upgrade L{tower.level}", YELLOW)
+                                    upgraded = True
+                                else:
+                                    self.show_floating_text(tower.rect.centerx, tower.rect.centery - 20, "No $", RED)
+                                break
+                        if not upgraded:
+                            self.handle_click(event.pos)
+                    elif event.button == 3:  # Right click: sell
+                        for tower in list(self.towers):
+                            if tower.rect.collidepoint(event.pos):
+                                refund = tower.get_sell_price()
+                                self.player.earn_money(refund)
+                                self.grid_occupied.discard((tower.grid_ix, tower.grid_iy))
+                                self.show_floating_text(event.pos[0], event.pos[1], f"+${refund}", GREEN)
+                                tower.kill()
+                                break
 
     def handle_key(self, key):
         types_map = {
@@ -142,30 +191,47 @@ class Game:
         if current_time - self.last_placement_times[ttype] < TOWER_PLACEMENT_COOLDOWN:
             return  # Too soon, no place
         
+        snapped = self.snap_to_grid(pos)
         if self.player.can_afford(data['cost']):
-            if self.is_valid_tower_pos(pos):
-                tower = Tower(pos[0], pos[1], self.projectiles, ttype)
+            if self.is_valid_tower_pos(snapped):
+                tower = Tower(snapped[0], snapped[1], self.projectiles, ttype, game=self)
                 tower.enemies_group = self.enemies
                 tower.explosions_group = self.explosions
+                tower.grid_ix = snapped[0] // GRID_SIZE
+                tower.grid_iy = snapped[1] // GRID_SIZE
                 self.towers.add(tower)
-            self.player.spend_money(data['cost'])
-            self.last_placement_times[ttype] = current_time  # Update per type
+                self.grid_occupied.add((tower.grid_ix, tower.grid_iy))
+                self.last_placement_times[ttype] = current_time
+                self.player.spend_money(data['cost'])
+                if self.sounds.get('shoot'):
+                    self.sounds['shoot'].play()
+
+    def snap_to_grid(self, pos):
+        """Snap position to nearest grid center for placement"""
+        size = GRID_SIZE
+        gx = (int(pos[0]) // size) * size + size // 2
+        gy = (int(pos[1]) // size) * size + size // 2
+        return (gx, gy)
 
     def is_valid_tower_pos(self, pos):
-        # Exclude shop area from valid placement
-        shop_rect = pygame.Rect(SHOP_POS[0], SHOP_POS[1], SHOP_WIDTH, SHOP_HEIGHT)
-        if shop_rect.collidepoint(pos):
+        snapped = self.snap_to_grid(pos)
+        ix = snapped[0] // GRID_SIZE
+        iy = snapped[1] // GRID_SIZE
+        if (ix, iy) in getattr(self, 'grid_occupied', set()):
             return False
         
-        # Basic check: not too close to path
-        # In a real grid system, we'd check grid occupancy
+        # Exclude shop area
+        shop_rect = pygame.Rect(SHOP_POS[0], SHOP_POS[1], SHOP_WIDTH, SHOP_HEIGHT)
+        if shop_rect.collidepoint(snapped):
+            return False
+        
+        # Not too close to path
         path = self.level.get_path()
+        p3 = pygame.math.Vector2(snapped)
         for i in range(len(path) - 1):
             p1 = pygame.math.Vector2(path[i])
             p2 = pygame.math.Vector2(path[i+1])
-            p3 = pygame.math.Vector2(pos)
             
-            # Distance from point to line segment
             line_len = p1.distance_to(p2)
             if line_len == 0: continue
             t = ((p3.x - p1.x) * (p2.x - p1.x) + (p3.y - p1.y) * (p2.y - p1.y)) / (line_len * line_len)
@@ -173,35 +239,25 @@ class Game:
             projection = p1 + t * (p2 - p1)
             dist = p3.distance_to(projection)
             
-            if dist < 30: # Too close to path
+            if dist < GRID_BUFFER:
                 return False
                 
-        # Check against other towers
+        # Check against other towers (grid overlap)
         for tower in self.towers:
-            if tower.rect.collidepoint(pos):
+            if tower.grid_ix == ix and tower.grid_iy == iy:
                 return False
                 
         return True
 
     def update_preview(self):
-        mouse_pos = pygame.mouse.get_pos()
         if self.game_state != 1 or self.game_over or self.victory:
+            self.preview_pos = None
+            self.preview_valid = False
             return
-        if self.last_mouse_pos is None:
-            self.last_mouse_pos = mouse_pos
-            return
-        delta_x = mouse_pos[0] - self.last_mouse_pos[0]
-        delta_y = mouse_pos[1] - self.last_mouse_pos[1]
-        self.last_mouse_pos = mouse_pos
-        valid = self.is_valid_tower_pos(mouse_pos)
-        if valid:
-            ttype = self.selected_tower_type
-            if self.preview_pos is None:
-                self.preview_pos = [float(mouse_pos[0]), float(mouse_pos[1])]
-            else:
-                self.preview_pos[0] += delta_x
-                self.preview_pos[1] += delta_y
-        # Freeze when invalid
+        mouse_pos = pygame.mouse.get_pos()
+        snapped = self.snap_to_grid(mouse_pos)
+        self.preview_pos = [float(snapped[0]), float(snapped[1])]  # Snap to grid
+        self.preview_valid = self.is_valid_tower_pos(snapped)
 
     def update(self):
         if self.game_over or self.victory:
@@ -279,10 +335,11 @@ class Game:
             ttype = self.selected_tower_type
             data = TOWER_TYPES[ttype]
             pos = (int(self.preview_pos[0]), int(self.preview_pos[1]))
-            # Range circle
-            pygame.draw.circle(self.screen, GREEN, pos, data['range'], 2)
+            # Range circle: red if invalid position
+            color = RED if not self.preview_valid else GREEN
+            pygame.draw.circle(self.screen, color, pos, data['range'], 2)
             
-            # Ghost tower semi-transparent
+            # Ghost tower semi-transparent (always show, or add logic for gray if invalid)
             ghost_img = sprite_manager.get_image(f'tower_placed_{ttype}')
             if ghost_img:
                 ghost_surf = ghost_img.copy()
@@ -291,9 +348,12 @@ class Game:
                 self.screen.blit(ghost_surf, ghost_rect)
         
         current_time = pygame.time.get_ticks()
-        remaining_cooldown = max(0, TOWER_PLACEMENT_COOLDOWN - (current_time - self.last_placement_times[self.selected_tower_type])) / 1000.0
+        all_remaining = {}
+        for ttype in TOWER_TYPES.keys():
+            all_remaining[ttype] = max(0, TOWER_PLACEMENT_COOLDOWN - (current_time - self.last_placement_times[ttype])) / 1000.0
+        remaining_cooldown = all_remaining[self.selected_tower_type]
         
-        self.ui.draw(self.player, self.current_wave, len(self.level.waves), self.selected_tower_type, remaining_cooldown)
+        self.ui.draw(self.player, self.current_wave, len(self.level.waves), self.selected_tower_type, remaining_cooldown, all_remaining)
         
         if self.game_over:
             self.ui.draw_game_over()
