@@ -4,10 +4,29 @@ from config import *
 class UI:
     def __init__(self, screen):
         self.screen = screen
-        self.font = pygame.font.SysFont("Arial", 24)
-        self.small_font = pygame.font.SysFont("Arial", 18)
+        self.font = pygame.font.SysFont(None, 24)
+        self.small_font = pygame.font.SysFont(None, 18)
+        self.shop_font = pygame.font.SysFont(None, SHOP_TEXT_FONT_SIZE)
+        self.shop_title_font = pygame.font.SysFont(None, 36)
         
-    def draw(self, player, wave, max_waves, selected_type='normal'):
+        # Shop clickable areas (rects for each tower type)
+        self.shop_rects = {}
+        self.init_shop_rects()
+        
+    def init_shop_rects(self):
+        """Calculate clickable rects for shop towers"""
+        x, y = SHOP_POS
+        num_types = len(TOWER_TYPES)
+        item_width = 120
+        item_height = SHOP_HEIGHT - 60
+        margin = SHOP_MARGIN
+        left_padding = (SHOP_WIDTH - num_types * item_width - (num_types - 1) * margin) // 2
+        for i, ttype in enumerate(TOWER_TYPES.keys()):
+            rect_x = x + left_padding + i * (item_width + margin)
+            rect_y = y + 40  # Below title area
+            self.shop_rects[ttype] = pygame.Rect(rect_x, rect_y, item_width, item_height)
+        
+    def draw(self, player, wave, max_waves, selected_type='normal', remaining_cooldown=0.0):
         # Stats
         money_text = self.font.render(f"Money: ${player.money}", True, WHITE)
         lives_text = self.font.render(f"Lives: {player.lives}", True, WHITE)
@@ -22,8 +41,52 @@ class UI:
         self.screen.blit(type_text, (10, 40))
 
         # Instructions
-        instr_text = self.font.render("1:Normal 2:Ice 3:Fire 4:Poison | Click to place", True, YELLOW)
-        self.screen.blit(instr_text, (SCREEN_WIDTH - 400, 10))
+        instr_text = self.small_font.render("Click shop icons or 1-4 keys | Click map to place", True, YELLOW)
+        self.screen.blit(instr_text, (10, 60))
+
+        # Draw shop panel
+        self.draw_shop(selected_type, remaining_cooldown)
+
+    def draw_shop(self, selected_type, remaining_cooldown=0.0):
+        # Shop background
+        shop_rect = pygame.Rect(SHOP_POS[0], SHOP_POS[1], SHOP_WIDTH, SHOP_HEIGHT)
+        pygame.draw.rect(self.screen, SHOP_BG_COLOR, shop_rect)
+        pygame.draw.rect(self.screen, WHITE, shop_rect, 2)  # Border
+        
+        # Title centered top
+        shop_title = self.shop_title_font.render("Tower Shop", True, WHITE)
+        title_rect = shop_title.get_rect(center=(shop_rect.centerx, shop_rect.top + 20))
+        self.screen.blit(shop_title, title_rect)
+        
+        # Tower categories (images with baked cost/key)
+        from sprites import sprite_manager
+        
+        for i, ttype in enumerate(TOWER_TYPES.keys()):
+            rect = self.shop_rects[ttype]
+            data = TOWER_TYPES[ttype]
+            
+            # Highlight selected
+            if ttype == selected_type:
+                pygame.draw.rect(self.screen, YELLOW, rect, 3)
+            
+            # Preview image (shop version with overlays)
+            preview = sprite_manager.get_image(f'tower_shop_{ttype}')
+            if preview:
+                preview_rect = preview.get_rect(center=rect.center)
+                self.screen.blit(preview, preview_rect)
+            
+            # Cooldown countdown if selected and active
+            if ttype == selected_type and remaining_cooldown > 0:
+                timer_text = self.shop_font.render(f"CD: {remaining_cooldown:.1f}s", True, RED)
+                timer_rect = timer_text.get_rect(center=rect.centerx, top=rect.bottom - 25)
+                self.screen.blit(timer_text, timer_rect)
+
+    def get_shop_clicked_type(self, pos):
+        """Return tower type if clicked in shop rect"""
+        for ttype, rect in self.shop_rects.items():
+            if rect.collidepoint(pos):
+                return ttype
+        return None
 
     def draw_game_over(self):
         text = self.font.render("GAME OVER", True, RED)

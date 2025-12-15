@@ -56,3 +56,25 @@ DAMAGE_TEXT_COLOR = RED
 DAMAGE_TEXT_SPEED = 2
 DAMAGE_TEXT_LIFETIME = 1000  # ms
 DAMAGE_TEXT_FADE_START = 700  # ms
+
+# Tower placement
+TOWER_PLACEMENT_COOLDOWN = 3000  # ms between same-type placements
+
+# Start screen
+START_SCREEN_TITLE = "Tower Defense Game"
+START_INSTRUCTIONS = "Press SPACE to start. Controls: 1-4 for tower types, Click to place."
+
+# Fonts for tower overlays
+TOWER_TEXT_FONT_SIZE = 18
+TOWER_TEXT_COLOR = WHITE
+COST_TEXT_OFFSET = (5, 35)  # Bottom left relative to tower rect
+KEY_TEXT_OFFSET = (25, 35)  # Bottom right
+
+# Shop UI (tower category selection panel)
+SHOP_WIDTH = SCREEN_WIDTH
+SHOP_HEIGHT = 200
+SHOP_POS = (0, SCREEN_HEIGHT - SHOP_HEIGHT)  # Bottom bar
+SHOP_PREVIEW_SIZE = (60, 60)  # Tower image size in shop
+SHOP_MARGIN = 10
+SHOP_TEXT_FONT_SIZE = 24
+SHOP_BG_COLOR = GRAY

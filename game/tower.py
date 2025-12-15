@@ -9,7 +9,7 @@ class Tower(pygame.sprite.Sprite):
         super().__init__()
         self.tower_type = tower_type
         data = TOWER_TYPES[tower_type]
-        self.image = sprite_manager.get_image(f'tower_{tower_type}')
+        self.image = sprite_manager.get_image(f'tower_placed_{tower_type}')
         self.rect = self.image.get_rect(center=(x, y))
         self.range = data['range']
         self.damage = data['damage']

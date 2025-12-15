@@ -14,7 +14,7 @@ class Level:
         
         # Define waves: list of (num_enemies, interval_ms)
         self.waves = [
-            {'count': 5, 'interval': 1000},
+            {'count': 50, 'interval': 50},
             {'count': 10, 'interval': 800},
             {'count': 15, 'interval': 600},
         ]

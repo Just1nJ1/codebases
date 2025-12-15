@@ -60,7 +60,7 @@ class Projectile(pygame.sprite.Sprite):
             self.target.take_damage(self.damage)
 
     def explode_nearby(self):
-        if not self.enemies_group or not self.explosions_group:
+        if self.enemies_group is None or self.explosions_group is None:
             return
         # Create explosion animation
         explosion = Explosion(self.pos.x, self.pos.y)
@@ -88,9 +88,8 @@ class Explosion(pygame.sprite.Sprite):
 
     def update(self):
         self.frame += 1
-        # Flaw: loops instead of one-time explosion
         if self.frame >= self.max_frames:
-            self.frame = 0  # Restart animation instead of kill
+            self.kill()
         self.update_image()
 
     def update_image(self):
